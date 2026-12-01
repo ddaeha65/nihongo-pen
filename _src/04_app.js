@@ -24,17 +24,25 @@ function toast(msg, ms = 2600) {
 
 /* ---------- theme ---------- */
 const ICON = {
-  moon: '<path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/>',
-  sun:  '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.6 12h2.2M19.2 12h2.2M4.6 19.4l1.6-1.6M17.8 4.6l1.6 1.6" stroke-linecap="round"/>'
+  moon: '<path d="M20.5 13.2A8.2 8.2 0 1 1 11 3.6a6.5 6.5 0 0 0 9.5 9.6z"/>',
+  sun:  '<circle cx="12" cy="12" r="3.9"/><path d="M12 3v1.9M12 19.1V21M4.4 4.4l1.4 1.4M18.2 18.2l1.4 1.4M3 12h1.9M19.1 12H21M4.4 19.6l1.4-1.4M18.2 5.8l1.4-1.4"/>'
 };
+const themeHooks = [];
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
   LS.set('theme', t);
   $('#themeIcon').innerHTML = t === 'dark' ? ICON.sun : ICON.moon;
   const meta = document.querySelector('meta[name="theme-color"]:not([media])');
-  if (meta) meta.setAttribute('content', t === 'dark' ? '#141416' : '#FAF9F6');
+  if (meta) meta.setAttribute('content', t === 'dark' ? '#0A0C11' : '#F1F3F7');
   $('#btnTheme').setAttribute('aria-label', t === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환');
+  themeHooks.forEach(fn => { try { fn(t); } catch (e) {} });
 }
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const INK_LIGHT = '#14161C';
+/* 다크 모드에서 캔버스 배경이 어두우므로 잉크는 밝은 톤으로 그린다 */
+const LIGHT_OF_DARK = { '#F2F4F8': '#14161C', '#A9B4FF': '#3A4BD8', '#FF9C86': '#D23F2E' };
+const swatchColor = (b, dark) => (dark && b.dataset.dark ? b.dataset.dark : b.dataset.color);
+const currentInk = () => (isDark() ? '#F2F4F8' : INK_LIGHT);
 (function initTheme() {
   const saved = LS.get('theme', null);
   const sys = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -48,7 +56,7 @@ const board = {
   ink: $('#inkCanvas'), guide: $('#guideCanvas'),
   w: 0, h: 0, dpr: 1,
   strokes: [], hist: [[]], hi: 0,
-  tool: 'pen', color: '#1C1C1E', width: 2.6, penOnly: false, guideStyle: 'ruled',
+  tool: 'pen', color: INK_LIGHT, width: 2.6, penOnly: false, guideStyle: 'dot',
   drawing: false, pointerId: null, cur: null, lastSample: null
 };
 const ictx = board.ink.getContext('2d', { desynchronized: true });
@@ -81,47 +89,58 @@ function resizeBoard() {
 }
 
 /* ---------- guide paper ---------- */
+function guideColors() {
+  return isDark()
+    ? { line: 'rgba(255,255,255,.075)', soft: 'rgba(255,255,255,.05)', dot: 'rgba(255,255,255,.17)', tick: 'rgba(140,139,255,.20)' }
+    : { line: 'rgba(15,23,42,.075)', soft: 'rgba(15,23,42,.05)', dot: 'rgba(15,23,42,.18)', tick: 'rgba(79,70,229,.16)' };
+}
 function drawGuide() {
   const w = board.w, h = board.h;
   gctx.clearRect(0, 0, w, h);
   if (w < 2) return;
   const mode = board.guideStyle;
+  const col = guideColors();
 
   if (mode === 'ruled') {
-    const gap = Math.max(30, Math.min(44, h / 10));
-    gctx.strokeStyle = 'rgba(58,74,136,0.13)';
+    const gap = Math.max(32, Math.min(46, h / 9));
+    gctx.strokeStyle = col.line;
     gctx.lineWidth = 1;
     gctx.beginPath();
-    for (let y = gap * 1.55; y < h - 6; y += gap) {
+    for (let y = gap * 1.35; y < h - 8; y += gap) {
       const yy = Math.round(y) + 0.5;
-      gctx.moveTo(0, yy); gctx.lineTo(w, yy);
+      gctx.moveTo(30, yy); gctx.lineTo(w - 30, yy);
     }
     gctx.stroke();
-    gctx.strokeStyle = 'rgba(200,69,45,0.15)';
-    gctx.beginPath();
-    gctx.moveTo(44.5, 0); gctx.lineTo(44.5, h);
-    gctx.stroke();
   } else if (mode === 'genko') {
-    const cell = Math.max(24, Math.min(46, Math.floor(Math.min((w - 48) / Math.floor((w - 48) / 34), (h - 40) / Math.floor((h - 40) / 34)))));
-    const cols = Math.floor((w - 48) / cell), rows = Math.floor((h - 40) / cell);
-    const ox = (w - cols * cell) / 2 + 0.5, oy = (h - rows * cell) / 2 + 0.5;
-    gctx.strokeStyle = 'rgba(200,69,45,0.17)';
+    const cell = Math.max(26, Math.min(46, Math.floor(Math.min((w - 88) / Math.max(1, Math.floor((w - 88) / 38)), (h - 96) / Math.max(1, Math.floor((h - 96) / 38))))));
+    const cols = Math.max(2, Math.floor((w - 88) / cell)), rows = Math.max(2, Math.floor((h - 96) / cell));
+    const ox = Math.round((w - cols * cell) / 2) + 0.5, oy = Math.round((h - rows * cell) / 2) + 0.5;
+    gctx.strokeStyle = col.line;
     gctx.lineWidth = 1;
     gctx.beginPath();
     for (let i = 0; i <= cols; i++) { const x = Math.round(ox + i * cell) + 0.5; gctx.moveTo(x, oy); gctx.lineTo(x, oy + rows * cell); }
     for (let j = 0; j <= rows; j++) { const y = Math.round(oy + j * cell) + 0.5; gctx.moveTo(ox, y); gctx.lineTo(ox + cols * cell, y); }
     gctx.stroke();
-    gctx.save();
-    gctx.setLineDash([2, 3]);
-    gctx.strokeStyle = 'rgba(200,69,45,0.13)';
+    gctx.strokeStyle = col.tick;
     gctx.beginPath();
+    const t = Math.max(2, cell * 0.14);
     for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-      const x = ox + i * cell, y = oy + j * cell;
-      gctx.moveTo(x, y + cell / 2); gctx.lineTo(x + cell, y + cell / 2);
-      gctx.moveTo(x + cell / 2, y); gctx.lineTo(x + cell / 2, y + cell);
+      const x = ox + i * cell + cell / 2, y = oy + j * cell + cell / 2;
+      gctx.moveTo(x - t, y); gctx.lineTo(x + t, y);
+      gctx.moveTo(x, y - t); gctx.lineTo(x, y + t);
     }
     gctx.stroke();
-    gctx.restore();
+  } else {
+    /* dot grid — 기본 */
+    const gap = 28;
+    gctx.fillStyle = col.dot;
+    for (let y = gap; y < h - 10; y += gap) {
+      for (let x = gap; x < w - 10; x += gap) {
+        gctx.beginPath();
+        gctx.arc(x, y, 1, 0, Math.PI * 2);
+        gctx.fill();
+      }
+    }
   }
 }
 
@@ -147,8 +166,8 @@ function dot(ctx, pt, width, color, eraser) {
   ctx.fill();
   if (eraser) ctx.globalCompositeOperation = 'source-over';
 }
-function drawStroke(ctx, s) {
-  if (s.type === 'text') { drawHandwriting(ctx, s.text, board.w, board.h, s.seed); return; }
+function drawStroke(ctx, s, ink) {
+  if (s.type === 'text') { drawHandwriting(ctx, s.text, board.w, board.h, s.seed, ink); return; }
   const pts = s.points || [];
   if (!pts.length) return;
   const eraser = s.tool === 'eraser';
@@ -184,7 +203,7 @@ function splitLines(text) {
   }
   return cut;
 }
-function drawHandwriting(ctx, text, W, H, seed) {
+function drawHandwriting(ctx, text, W, H, seed, ink) {
   const rnd = mulberry32(seed || 7);
   const chars = Array.from(text);
   const n = chars.length;
@@ -198,7 +217,7 @@ function drawHandwriting(ctx, text, W, H, seed) {
   const lineH = fs * 1.62;
 
   ctx.save();
-  ctx.fillStyle = '#1C1C1E';
+  ctx.fillStyle = ink || currentInk();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `${fs}px "Klee One", "Zen Kurenaido", "Hiragino Maru Gothic ProN", serif`;
@@ -254,10 +273,13 @@ function clearAll() {
 }
 function updateHint() {
   $('#sheetHint').classList.toggle('hide', board.strokes.length > 0);
-  const gname = { plain: '빈 종이', ruled: '줄노트', genko: '원고지' }[board.guideStyle];
+  const gname = { dot: '도트 그리드', plain: '도트 그리드', ruled: '줄노트', genko: '원고지' }[board.guideStyle] || '도트 그리드';
   $('#sheetBadge').textContent = `${gname} · 펜 ${board.width.toFixed(1)}${board.tool === 'eraser' ? ' · 지우개' : ''}${board.penOnly ? ' · 펜 전용' : ''}`;
   const dot = $('#badgeDot');
-  if (dot) { dot.style.background = board.tool === 'eraser' ? 'transparent' : board.color; dot.style.boxShadow = board.tool === 'eraser' ? 'inset 0 0 0 1px rgba(28,28,30,.3)' : 'inset 0 0 0 1px rgba(0,0,0,.18)'; }
+  if (dot) {
+    dot.style.background = board.tool === 'eraser' ? 'transparent' : board.color;
+    dot.style.boxShadow = board.tool === 'eraser' ? 'inset 0 0 0 1px rgba(140,150,170,.6)' : 'inset 0 0 0 1px rgba(0,0,0,.15)';
+  }
 }
 
 /* ---------- pointer input ---------- */
@@ -322,9 +344,9 @@ $$('.wdot').forEach(b => b.addEventListener('click', () => {
 $$('.sw').forEach(b => b.addEventListener('click', () => {
   $$('.sw').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
-  board.color = b.dataset.color;
+  board.color = swatchColor(b, isDark());
   board.tool = 'pen'; $('#btnEraser').classList.remove('on');
-  LS.set('color', board.color);
+  LS.set('color', b.dataset.color);
   updateHint();
 }));
 $$('[data-guide]').forEach(b => b.addEventListener('click', () => {
@@ -400,82 +422,78 @@ function renderAnalysis(a, metaLabel) {
       t.grammar ? esc(t.grammar) : '',
       t.meaning ? `<b>${esc(t.meaning)}</b>` : ''
     ].filter(Boolean).join(' · ');
-    return `<button class="tok" data-tok="${i}" style="--c:${m.c}" aria-label="${esc(t.s)} 발음 듣기">
-      <span class="tok-n">${pad2(i + 1)}</span>
+    return `<button class="tok" data-tok="${i}" style="--c:${m.c};animation-delay:${Math.min(i * 24, 240)}ms" aria-label="${esc(t.s)} 발음 듣기">
+      <span class="pos-dot" style="background:${m.c}" aria-hidden="true"></span>
       <span class="tok-main">
         <span class="tok-top">
           <span class="tok-s">${esc(t.s)}</span>
           <span class="tok-r">${esc(t.r && t.r !== t.s ? t.r : '')}</span>
-          <span class="pos" style="--c:${m.c}">${esc(m.ko)}</span>
+          <span class="pos">${esc(m.ko)}</span>
         </span>
         ${sub ? `<span class="tok-sub">${sub}</span>` : ''}
         ${t.note ? `<span class="tok-note">${esc(t.note)}</span>` : ''}
       </span>
-      <span class="tok-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M11 5 6.5 9H3v6h3.5L11 19z" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7" stroke-linecap="round"/></svg></span>
+      <span class="tok-speak" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.6 8.8H3.4v6.4h3.2L11 19z"/></svg></span>
     </button>`;
   }).join('');
 
   panelInner.innerHTML = `
-    <div class="block" style="animation-delay:0ms">
-      <div class="block-head">
-        <span class="block-label">인식된 문장</span>
-        <span class="spacer"></span>
-        <button class="speak js-speak-sentence" aria-label="문장 발음 듣기">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M11 5 6.5 9H3v6h3.5L11 19z" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke-linecap="round"/></svg>
-        </button>
+    <div class="hero">
+      <div class="hero-top">
+        <span class="eyebrow">인식된 문장</span>
+        <div class="hero-actions">
+          <button class="ghost-ico js-speak-sentence" aria-label="문장 발음 듣기" title="발음 듣기">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.6 8.8H3.4v6.4h3.2L11 19z"/><path d="M15 8.6a4.7 4.7 0 0 1 0 6.8M17.8 6a8.3 8.3 0 0 1 0 12"/></svg>
+          </button>
+          <button class="ghost-ico js-copy-sentence" aria-label="문장 복사" title="복사">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.6"/><path d="M5.6 15H5a1.6 1.6 0 0 1-1.6-1.6v-8A1.6 1.6 0 0 1 5 3.8h8A1.6 1.6 0 0 1 14.6 5.4V6"/></svg>
+          </button>
+        </div>
       </div>
       <div class="sentence" lang="ja">${rubyHtml(a.ruby, a.text)}</div>
       ${a.romaji ? `<div class="romaji">${esc(a.romaji)}</div>` : ''}
+      <div class="trans"><p>${esc(a.ko)}</p></div>
     </div>
 
-    <div class="block" style="animation-delay:60ms">
-      <div class="trans">
-        <span class="rule"></span>
-        <p><span class="lab">번역</span>${esc(a.ko)}</p>
-      </div>
-    </div>
-
-    <div class="sec-head"><span class="block-label">단어 · 조사 쪼개기</span><span class="count">${tokens.length}</span><span class="line"></span></div>
-    <div class="tok-list" style="animation-delay:90ms">${tokenHtml}</div>
+    <div class="sec"><span class="eyebrow">단어 · 조사</span><span class="line"></span><span class="count">${tokens.length}</span></div>
+    <div class="tok-list">${tokenHtml}</div>
 
     ${points.length ? `
-    <div class="block" style="animation-delay:120ms">
-      <div class="block-head"><span class="block-label">핵심 문법</span><span class="spacer"></span><span class="jp-mini">文法</span></div>
-      <div class="points">
-        ${points.map((p, i) => `<div class="point"><span class="num">${i + 1}</span><div><h4>${esc(p.title)}</h4><p>${esc(p.body)}</p></div></div>`).join('')}
-      </div>
+    <div class="sec"><span class="eyebrow">핵심 문법</span><span class="line"></span><span class="count">${points.length}</span></div>
+    <div class="points">
+      ${points.map((p, i) => `<div class="point"><span class="num">${pad2(i + 1)}</span><div><h4>${esc(p.title)}</h4><p>${esc(p.body)}</p></div></div>`).join('')}
     </div>` : ''}
 
     ${examples.length ? `
-    <div class="block" style="animation-delay:150ms">
-      <div class="block-head"><span class="block-label">유사 예문</span><span class="spacer"></span><span class="jp-mini">例文</span></div>
-      <div class="ex">
-        ${examples.map(e => `<div class="ex-item">
-          <div class="jp" lang="ja">${esc(e.jp)}</div>
-          ${e.rd ? `<div class="rd" lang="ja">${esc(e.rd)}</div>` : ''}
-          <div class="ko">${esc(e.ko)}</div>
-        </div>`).join('')}
-      </div>
+    <div class="sec"><span class="eyebrow">유사 예문</span><span class="line"></span><span class="count">${examples.length}</span></div>
+    <div class="ex">
+      ${examples.map((e, i) => `<button class="ex-item" data-ex="${i}" aria-label="예문 발음 듣기">
+        <span class="jp" lang="ja">${esc(e.jp)}</span>
+        ${e.rd ? `<span class="rd" lang="ja">${esc(e.rd)}</span>` : ''}
+        <span class="ko">${esc(e.ko)}</span>
+      </button>`).join('')}
     </div>` : ''}
 
     <div class="result-actions">
-      <button class="ra" id="btnFav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m12 3.6 2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9L3.5 9.8l5.9-.8z" stroke-linejoin="round"/></svg>즐겨찾기</button>
-      <button class="ra" id="btnCopy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5.5 15H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 4h8A1.5 1.5 0 0 1 14.5 5.5V6"/></svg>복사</button>
-      <button class="ra" id="btnSaveNote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 3.8h9l3.2 3.2v13.2H6z" stroke-linejoin="round"/><path d="M9 3.8v5h6v-5M9 15h6" stroke-linecap="round"/></svg>노트</button>
+      <button class="ra" id="btnFav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="m12 3.7 2.55 5.3 5.8.8-4.2 4 1 5.8L12 16.9l-5.15 2.7 1-5.8-4.2-4 5.8-.8z"/></svg>즐겨찾기</button>
+      <button class="ra" id="btnCopy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.6"/><path d="M5.6 15H5a1.6 1.6 0 0 1-1.6-1.6v-8A1.6 1.6 0 0 1 5 3.8h8A1.6 1.6 0 0 1 14.6 5.4V6"/></svg>복사</button>
+      <button class="ra" id="btnSaveNote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 4.2h8.3l3.3 3.3v12.3H6.2z"/><path d="M9.2 4.2v4.6h5.6V4.2M9.2 14.8h5.6"/></svg>노트</button>
     </div>
-    <div class="meta-row">
-      <span>${esc(a.reading || '')}</span>
-      ${a.reading ? '<span class="sep"></span>' : ''}
+    <div class="meta-row bottom">
+      ${a.reading ? `<span>${esc(a.reading)}</span><span class="sep"></span>` : ''}
       <span>${tokens.length}개 요소 · ${points.length}개 문법 포인트</span>
     </div>`;
 
   $$('.tok', panelInner).forEach(b => b.addEventListener('click', () => speak(tokens[+b.dataset.tok].s, b)));
   $('.js-speak-sentence', panelInner)?.addEventListener('click', e => speak(a.text, e.currentTarget));
-  $('#btnFav').addEventListener('click', () => toggleFav());
-  $('#btnCopy').addEventListener('click', async () => {
+  const copyAll = async () => {
     try { await navigator.clipboard.writeText(a.text + '\n' + a.ko); toast('문장을 복사했어요'); }
     catch (e) { toast('복사가 막혀 있어요 · 길게 눌러 선택해 주세요'); }
-  });
+  };
+  $('.js-copy-sentence', panelInner)?.addEventListener('click', copyAll);
+  $$('.ex-item', panelInner).forEach(b => b.addEventListener('click', () => speak(examples[+b.dataset.ex].jp, b)));
+  $('#btnFav').addEventListener('click', () => toggleFav());
+  $('#btnCopy').addEventListener('click', copyAll);
   $('#btnSaveNote').addEventListener('click', () => { saveHistory(a, true); toast('복습 노트에 저장했어요'); });
   syncFav();
   panelInner.scrollTop = 0;
@@ -660,16 +678,27 @@ function statusSync() {
 }
 
 function exportPNG() {
-  const src = board.ink;
+  /* 분석용 이미지는 항상 흰 종이 + 어두운 잉크로 합성한다(다크 모드에서도 인식 가능) */
   const maxW = 1200;
-  const scale = Math.min(1, maxW / src.width);
+  const w = board.w || 1, h = board.h || 1;
+  const scale = Math.min(1, maxW / w);
   const c = document.createElement('canvas');
-  c.width = Math.round(src.width * scale);
-  c.height = Math.round(src.height * scale);
+  c.width = Math.max(1, Math.round(w * scale));
+  c.height = Math.max(1, Math.round(h * scale));
   const x = c.getContext('2d');
   x.fillStyle = '#FFFFFF';
   x.fillRect(0, 0, c.width, c.height);
-  x.drawImage(src, 0, 0, c.width, c.height);
+  x.save();
+  x.scale(scale, scale);
+  for (const s of board.strokes) {
+    if (s.type === 'text') { drawHandwriting(x, s.text, w, h, s.seed, INK_LIGHT); continue; }
+    const pts = s.points || [];
+    if (!pts.length) continue;
+    const color = s.tool === 'eraser' ? '#FFFFFF' : (LIGHT_OF_DARK[s.color] || s.color);
+    if (pts.length === 1) { dot(x, pts[0], s.width, color, false); continue; }
+    for (let i = 1; i < pts.length; i++) strokeSeg(x, pts[i - 1], pts[i], s.width, color, false);
+  }
+  x.restore();
   return c.toDataURL('image/png');
 }
 
@@ -755,20 +784,21 @@ function errMessage(e) {
 function renderError(msg, canRetry = true) {
   $('#panelMeta').innerHTML = '';
   panelInner.innerHTML = `
-    <div class="block" style="border-color:var(--verm-line);background:var(--verm-soft)">
-      <div class="block-head"><span class="block-label" style="color:var(--verm)">분석 중 문제가 생겼어요</span></div>
-      <div class="tok-note" style="margin:0">${esc(msg)}</div>
-      <div class="result-actions" style="margin-top:13px">
+    <div class="err-card">
+      <div class="err-ico" aria-hidden="true">!</div>
+      <h3>분석 중 문제가 생겼어요</h3>
+      <p>${esc(msg)}</p>
+      <div class="result-actions" style="margin-top:14px">
         ${canRetry ? '<button class="ra" id="errRetry">다시 시도</button>' : ''}
         <button class="ra" id="errSet">설정 열기</button>
       </div>
     </div>
-    <div class="empty" style="padding-top:10px">
-      <h3 style="font-size:14px">이렇게 해 볼 수 있어요</h3>
-      <div class="tips" style="margin-top:10px">
-        <div class="tip"><b>01</b><span>설정에서 키를 다시 확인하고 <b>연결 테스트</b>가 초록색으로 뜨는지 봐 주세요.</span></div>
-        <div class="tip"><b>02</b><span>무료 한도는 1분에 몇 번으로 제한돼요. 잠시 뒤 다시 시도해도 됩니다.</span></div>
-        <div class="tip"><b>03</b><span>키 없이도 <b>샘플 3종</b>의 분석은 그대로 볼 수 있어요.</span></div>
+    <div class="empty" style="padding-top:14px">
+      <h3>이렇게 해 볼 수 있어요</h3>
+      <div class="tips" style="margin-top:12px">
+        <div class="tip"><span class="n">1</span><span>설정에서 키를 다시 확인하고 <b>연결 테스트</b>가 초록색으로 뜨는지 봐 주세요.</span></div>
+        <div class="tip"><span class="n">2</span><span>무료 한도는 1분에 몇 번으로 제한돼요. 잠시 뒤 다시 시도해도 됩니다.</span></div>
+        <div class="tip"><span class="n">3</span><span>키 없이도 <b>샘플 3종</b>의 분석은 그대로 볼 수 있어요.</span></div>
       </div>
     </div>`;
   $('#errRetry')?.addEventListener('click', () => runAnalyze());
@@ -799,11 +829,11 @@ async function runAnalyze() {
     clearInterval(stageT); clearTimeout(to);
     renderAnalysis(data, getModel().replace('gemini-', 'Gemini '));
     saveHistory({ ...data, ts: Date.now() });
-    busy = false; btn.disabled = false; label.textContent = '손글씨 문법 분석';
+    busy = false; btn.disabled = false; label.textContent = '문법 분석하기';
   } catch (e) {
     clearInterval(stageT); clearTimeout(to);
     renderError(errMessage(e));
-    busy = false; btn.disabled = false; label.textContent = '손글씨 문법 분석';
+    busy = false; btn.disabled = false; label.textContent = '문법 분석하기';
   }
 }
 $('#btnAnalyze').addEventListener('click', runAnalyze);
@@ -835,7 +865,7 @@ async function showSample(i, opts = {}) {
   board.lastSample = i;
   renderAll(); commit();
   const a = toAnalysis(s);
-  renderAnalysis(a, '내장 분석 · 샘플 ' + pad2(i + 1));
+  renderAnalysis(a, '샘플 ' + pad2(i + 1) + ' · ' + SAMPLE_TAGS[i]);
   if (!opts.silent) { saveHistory(a); }
   $$('#sampleChips .chip').forEach((c, k) => c.classList.toggle('on', k === i));
   if (window.innerWidth <= 699) {
@@ -939,13 +969,20 @@ window.addEventListener('keydown', e => {
    ============================================================ */
 function restorePrefs() {
   const w = LS.get('width', 2.6);
-  const c = LS.get('color', '#1C1C1E');
-  const g = LS.get('guide', 'ruled');
+  const c = LS.get('color', INK_LIGHT);
+  let g = LS.get('guide', 'dot');
+  if (g === 'plain') g = 'dot';
   const p = LS.get('penOnly', null);
-  board.width = w; board.color = c; board.guideStyle = g;
+  board.width = w;
+  board.guideStyle = g;
   if (p !== null) { board.penOnly = !!p; }
   $$('.wdot').forEach(b => b.classList.toggle('on', parseFloat(b.dataset.w) === w));
-  $$('.sw').forEach(b => b.classList.toggle('on', b.dataset.color === c));
+  const sw = $$('.sw').find(b => b.dataset.color === c) || $$('.sw')[0];
+  $$('.sw').forEach(b => {
+    b.classList.toggle('on', b === sw);
+    b.querySelector('i').style.background = swatchColor(b, isDark());
+  });
+  board.color = swatchColor(sw, isDark());
   $$('[data-guide]').forEach(b => b.classList.toggle('on', b.dataset.guide === g));
   $('#btnPenOnly').classList.toggle('on', board.penOnly);
   $('#sheet').classList.toggle('pen-only', board.penOnly);
@@ -962,6 +999,24 @@ function restorePrefs() {
   ensureFontsForSamples().then(() => { if (board.strokes.length) renderAll(); });
   window.addEventListener('orientationchange', () => setTimeout(resizeBoard, 350));
 
+  /* 테마가 바뀌면 종이·잉크·가이드를 함께 갱신 */
+  themeHooks.push(t => {
+    const dark = t === 'dark';
+    /* 기존 획의 색도 명도에 맞춰 바꿔, 테마를 바꿔도 글씨가 보이게 한다 */
+    const map = dark
+      ? { '#14161C': '#F2F4F8', '#3A4BD8': '#A9B4FF', '#D23F2E': '#FF9C86', '#1C1C1E': '#F2F4F8', '#2A3C6B': '#A9B4FF', '#B0341F': '#FF9C86' }
+      : { '#F2F4F8': '#14161C', '#A9B4FF': '#3A4BD8', '#FF9C86': '#D23F2E' };
+    const remap = list => list.forEach(s => { if (s && s.color && map[s.color]) s.color = map[s.color]; });
+    remap(board.strokes);
+    board.hist.forEach(remap);
+    $$('.sw').forEach(b => { b.querySelector('i').style.background = swatchColor(b, dark); });
+    const on = $$('.sw').find(b => b.classList.contains('on'));
+    if (on) board.color = swatchColor(on, dark);
+    drawGuide();
+    renderAll();
+    updateHint();
+  });
+
   /* ---- test hooks ---- */
   window.__np = {
     boardState: () => ({
@@ -973,7 +1028,7 @@ function restorePrefs() {
     history: loadHistory,
     current: () => current,
     showSample, runAnalyze, openSettings, closeSettings, openDrawer, closeDrawer,
-    toast, resizeBoard
+    toast, resizeBoard, exportPNG
   };
 })();
 </script>

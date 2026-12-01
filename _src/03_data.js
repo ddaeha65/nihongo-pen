@@ -13,6 +13,9 @@ const POS = {
   other:     { ko:'기타',   c:'var(--grey)'   }
 };
 
+/* 샘플 칩에 짧게 보이는 이름 (02_body.html의 세그먼트와 같게 유지) */
+const SAMPLE_TAGS = ['일상', '여행', '감상'];
+
 const SAMPLES = [
   {
     text:'私は毎日日本語を勉強しています。',

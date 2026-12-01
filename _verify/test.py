@@ -284,12 +284,27 @@ with sync_playwright() as p:
     page.evaluate("window.__np.showSample(1)")
     page.wait_for_timeout(1000)
     check("theme: dark applied", page.evaluate("document.documentElement.dataset.theme") == "dark")
+    check("theme: ink switched to light tone", page.evaluate("window.__np.boardState().color").lower() == "#f2f4f8")
     page.screenshot(path=str(SHOTS / "07-ipad-dark.png"))
+
+    # ---- dark mode: 분석용 이미지는 흰 종이 + 어두운 잉크로 다시 그린다 ----
+    import base64, io
+    from PIL import Image
+    png = page.evaluate("window.__np.exportPNG()")
+    im = Image.open(io.BytesIO(base64.b64decode(png.split(',')[1]))).convert('L')
+    px = list(im.getdata())
+    light_ratio = sum(1 for v in px if v > 200) / len(px)
+    dark_ratio = sum(1 for v in px if v < 110) / len(px)
+    check("dark export: white paper + dark ink for Gemini", light_ratio > 0.8 and 0.0005 < dark_ratio < 0.5,
+          (round(light_ratio, 3), round(dark_ratio, 4)))
     page.click("#btnTheme")
+    check("theme: ink back to dark tone", page.evaluate("window.__np.boardState().color").lower() == "#14161c")
 
     # ---- overflow ----
     ow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     check("layout: no horizontal overflow (ipad)", ow <= 1, ow)
+    check("toolbar: floats over the sheet with glass blur", page.evaluate("getComputedStyle(document.querySelector('.tools')).backdropFilter") != "none" and page.evaluate("getComputedStyle(document.querySelector('.tools')).position") == "absolute")
+    check("segments: three short samples", page.evaluate("[...document.querySelectorAll('#sampleChips .chip span')].map(s=>s.textContent).join('|')") == "일상|여행|감상", page.evaluate("[...document.querySelectorAll('#sampleChips .chip')].map(s=>s.innerText.replace(/\\s+/g,' ').trim())"))
 
     # ---- mobile ----
     m = ctx.new_page()

@@ -24,7 +24,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(2500)
 
     fonts = page.evaluate("""async () => {
-      const cases = [['"Klee One"','私は毎日日本語'], ['"Shippori Mincho"','私の文'], ['"Gowun Batang"','문법 노트']];
+      const cases = [['"Klee One"','私は毎日日本語'], ['"Noto Sans JP"','私の文'], ['"Noto Sans KR"','문법 노트'], ['"Inter"','Nihongo Pen']];
       const out = {};
       for (const [f, t] of cases) {
         try { const r = await document.fonts.load(`20px ${f}`, t); out[f] = r.length > 0 && document.fonts.check(`20px ${f}`, t); }
@@ -33,7 +33,15 @@ with sync_playwright() as p:
       return out;
     }""")
     check("live: handwriting font available", fonts.get('"Klee One"') is True, fonts)
-    check("live: serif fonts available", fonts.get('"Shippori Mincho"') is True and fonts.get('"Gowun Batang"') is True, fonts)
+    check("live: sans fonts available", fonts.get('"Noto Sans JP"') is True and fonts.get('"Noto Sans KR"') is True, fonts)
+
+    # ---- 새 디자인 확인 ----
+    brand = page.inner_text(".brand h1")
+    check("live: brand mark is Nihongo Pen", "Nihongo" in brand and "Pen" in brand, brand)
+    check("live: old red seal removed", page.locator(".seal").count() == 0)
+    chips = page.evaluate("[...document.querySelectorAll('#sampleChips .chip')].map(c=>c.innerText.replace(/\\s+/g,' ').trim())")
+    check("live: 3 short sample segments", len(chips) == 3 and all(len(c) <= 8 for c in chips), chips)
+    check("live: floating glass toolbar", page.evaluate("getComputedStyle(document.querySelector('.tools')).backdropFilter") != "none")
 
     check("live: no console errors", len(errs) == 0, errs[:3])
 
@@ -61,6 +69,7 @@ with sync_playwright() as p:
     page.click("#btnCloseDrawer")
 
     page.click("#btnTheme"); page.wait_for_timeout(500)
+    check("live: dark ink switched to light", page.evaluate("window.__np.boardState().color").lower() == "#f2f4f8")
     page.screenshot(path=str(SHOTS / "22-live-dark.png"))
     page.click("#btnTheme")
 
