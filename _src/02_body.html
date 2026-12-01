@@ -1,0 +1,190 @@
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="seal" aria-hidden="true">筆</div>
+    <div class="brand">
+      <h1>Nihongo <em>Pen</em></h1>
+      <p>애플펜슬로 쓰면, 문법까지 쪼개 주는 일본어 노트</p>
+    </div>
+    <div class="top-actions">
+      <div class="status-pill" id="statusPill" title="분석 엔진 상태">
+        <i></i><span id="statusText">데모 모드</span>
+      </div>
+      <button class="icon-btn" id="btnHistory" aria-label="복습 노트 열기" title="복습 노트">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2" stroke-linecap="round"/></svg>
+      </button>
+      <button class="icon-btn" id="btnTheme" aria-label="다크 모드 전환" title="테마">
+        <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <button class="icon-btn" id="btnSettings" aria-label="설정 열기" title="설정">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6h.09A1.7 1.7 0 0 0 10 3.05V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <section class="studio" aria-label="필기 영역">
+      <div class="samples">
+        <span class="label">샘플</span>
+        <div class="chip-row" id="sampleChips">
+          <button class="chip" data-sample="0"><b>01</b><span>私は毎日日本語を勉強しています。</span></button>
+          <button class="chip" data-sample="1"><b>02</b><span>昨日友達と東京でラーメンを食べました。</span></button>
+          <button class="chip" data-sample="2"><b>03</b><span>この本はとても面白かったです。</span></button>
+        </div>
+      </div>
+
+      <div class="sheet" id="sheet">
+        <canvas id="guideCanvas"></canvas>
+        <canvas id="inkCanvas" aria-label="일본어 필기 캔버스"></canvas>
+        <div class="sheet-badge"><span class="ln"></span><span id="sheetBadge">줄노트 · 펜 2.4</span></div>
+        <div class="sheet-hint" id="sheetHint">
+          <div class="jp">書</div>
+          <div class="tx">여기에 <b>애플펜슬</b>로 일본어를 써 보세요</div>
+        </div>
+      </div>
+
+      <div class="tools" role="toolbar" aria-label="필기 도구">
+        <div class="tgroup" role="group" aria-label="펜 굵기">
+          <button class="wdot" data-w="1.6" aria-label="가는 펜"><i></i></button>
+          <button class="wdot on" data-w="2.6" aria-label="보통 펜"><i></i></button>
+          <button class="wdot" data-w="4.4" aria-label="굵은 펜"><i></i></button>
+        </div>
+        <div class="tsep"></div>
+        <div class="tgroup swatches" role="group" aria-label="잉크 색">
+          <button class="sw on" data-color="#1C1C1E" aria-label="먹색"><i style="background:#1C1C1E"></i></button>
+          <button class="sw" data-color="#2A3C6B" aria-label="남색"><i style="background:#2A3C6B"></i></button>
+          <button class="sw" data-color="#B0341F" aria-label="주홍"><i style="background:#B0341F"></i></button>
+        </div>
+        <div class="tsep"></div>
+        <button class="tbtn" id="btnEraser" aria-label="지우개" title="지우개 (E)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M8.5 20H20"/><path d="M13.5 4.5 4.6 13.4a2 2 0 0 0 0 2.8l3.2 3.2a2 2 0 0 0 2.8 0l8.9-8.9a2 2 0 0 0 0-2.8l-3.2-3.2a2 2 0 0 0-2.8 0z"/><path d="M8 10l6 6"/></svg>
+        </button>
+        <button class="tbtn" id="btnUndo" aria-label="실행 취소" title="실행 취소 (⌘Z)" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 14 4 9l5-5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10a6 6 0 0 1 0 12h-3" stroke-linecap="round"/></svg>
+        </button>
+        <button class="tbtn" id="btnRedo" aria-label="다시 실행" title="다시 실행 (⇧⌘Z)" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m15 14 5-5-5-5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H10a6 6 0 0 0 0 12h3" stroke-linecap="round"/></svg>
+        </button>
+        <div class="tbreak"></div>
+        <div class="tsep"></div>
+        <div class="tgroup" role="group" aria-label="노트 배경">
+          <button class="tbtn on" data-guide="plain" aria-label="빈 종이" title="빈 종이">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/></svg>
+          </button>
+          <button class="tbtn" data-guide="ruled" aria-label="줄노트" title="줄노트">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M4.5 9h15M4.5 13.5h15M4.5 18h15" stroke-width="1.2"/></svg>
+          </button>
+          <button class="tbtn" data-guide="genko" aria-label="원고지" title="원고지">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="4" width="16" height="16" rx="1.6"/><path d="M9.3 4v16M14.6 4v16M4 9.3h16M4 14.6h16" stroke-width=".9" stroke-dasharray="1.5 1.6"/></svg>
+          </button>
+        </div>
+        <div class="tsep"></div>
+        <button class="tbtn wide on" id="btnPenOnly" aria-label="펜 전용 모드" title="애플펜슬만 인식 (손바닥 무시)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m15.5 4.5 4 4L9 19H5v-4z" stroke-linejoin="round"/><path d="M4 21h16" stroke-linecap="round"/></svg>
+          <span>펜 전용</span>
+        </button>
+        <div class="tsep"></div>
+        <button class="tbtn" id="btnClear" aria-label="전체 지우기" title="전체 지우기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 7h16" stroke-linecap="round"/><path d="M6.5 7 7.4 19a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5L17.5 7" stroke-linejoin="round"/><path d="M9.5 7V4.8A1.3 1.3 0 0 1 10.8 3.5h2.4a1.3 1.3 0 0 1 1.3 1.3V7" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <div class="analyze-row">
+        <button class="btn-analyze" id="btnAnalyze">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3.2 13.9 9l5.8 1.9-5.8 1.9L12 18.6 10.1 12.8 4.3 10.9 10.1 9z" stroke-linejoin="round"/><path d="M18.5 16.5 19.2 18.6l2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7z" stroke-linejoin="round"/></svg>
+          <span id="analyzeLabel">손글씨 문법 분석</span>
+          <span class="kbd">⌘ ↵</span>
+        </button>
+        <button class="mini-btn" id="btnSpeakAll" title="문장 발음 듣기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M11 5 6.5 9H3v6h3.5L11 19z" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke-linecap="round"/></svg>
+          <span>듣기</span>
+        </button>
+      </div>
+    </section>
+
+    <aside class="panel" aria-label="문법 분석">
+      <div class="panel-head">
+        <h2>분석 노트</h2>
+        <span class="jp">文法</span>
+        <span class="spacer"></span>
+        <span class="meta-row" id="panelMeta"></span>
+      </div>
+      <div class="panel-body" id="panelBody">
+        <div class="panel-inner" id="panelInner">
+          <div class="empty">
+            <div class="mark">文</div>
+            <h3>문장을 분석해 볼까요</h3>
+            <p>왼쪽 종이에 일본어를 쓰고 <b>분석</b>을 누르면, 단어·조사·활용을 하나씩 풀어 드려요.</p>
+            <div class="tips">
+              <div class="tip"><b>01</b><span>위쪽 <b style="color:var(--verm)">샘플</b> 칩을 누르면 손글씨가 종이에 그려지고 분석 결과가 바로 나옵니다.</span></div>
+              <div class="tip"><b>02</b><span>실제 인식은 설정에서 <b style="color:var(--verm)">Gemini API 키</b>를 한 번 넣으면 켜집니다.</span></div>
+              <div class="tip"><b>03</b><span>분석한 문장은 <b style="color:var(--verm)">복습 노트</b>에 자동 저장돼요.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </main>
+</div>
+
+<!-- history drawer -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="복습 노트">
+  <div class="drawer-head">
+    <div>
+      <h2>복습 노트 <span class="count" id="histCount">0</span></h2>
+      <span class="jp">復習</span>
+    </div>
+    <span class="spacer"></span>
+    <button class="icon-btn" id="btnCloseDrawer" aria-label="닫기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6 6 18" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<!-- settings modal -->
+<div class="modal-wrap" id="modalWrap" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="modal" id="modal">
+    <h2 id="setTitle">분석 엔진 설정</h2>
+    <p class="sub">손글씨 인식은 Google Gemini가 담당합니다. 키는 <b>이 기기의 브라우저에만</b> 저장되고 서버로 보내지 않아요.</p>
+
+    <div class="field">
+      <label for="apiKey">Gemini API 키</label>
+      <div class="row">
+        <input class="inp" id="apiKey" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false" autocapitalize="off">
+        <button class="btn-ghost" id="btnReveal" type="button">보기</button>
+      </div>
+      <div class="hint">키가 없으면 <b>샘플 3종</b>으로 문법 분석을 그대로 체험할 수 있어요.</div>
+      <div class="test-out" id="testOut"></div>
+    </div>
+
+    <div class="field">
+      <label for="model">모델</label>
+      <select class="inp" id="model">
+        <option value="gemini-2.5-flash">gemini-2.5-flash · 빠름 (권장)</option>
+        <option value="gemini-2.5-pro">gemini-2.5-pro · 정확함 (느림)</option>
+        <option value="gemini-2.0-flash">gemini-2.0-flash · 가벼움</option>
+      </select>
+    </div>
+
+    <div class="steps">
+      <div><span><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 <b>Create API key</b>를 누릅니다 (무료).</span></div>
+      <div><span>만들어진 <code>AIza…</code> 키를 위 칸에 붙여 넣고 <b>저장</b>합니다.</span></div>
+      <div><span>종이에 일본어를 쓰고 <b>손글씨 문법 분석</b>을 누르면 인식이 시작됩니다.</span></div>
+      <div><span>아이패드 사파리의 <b>공유 → 홈 화면에 추가</b>를 하면 앱처럼 전체 화면으로 열립니다.</span></div>
+    </div>
+
+    <div class="modal-foot">
+      <button class="btn-text" id="btnResetData">분석 기록 모두 지우기</button>
+      <span class="spacer"></span>
+      <button class="btn-ghost" id="btnCancel" type="button">닫기</button>
+      <button class="btn-primary" id="btnSave" type="button">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
