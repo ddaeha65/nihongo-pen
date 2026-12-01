@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Self-verification: renders the app in Chromium, exercises features, captures screenshots."""
-import json, os, threading, functools, http.server, socketserver, pathlib, sys, time
+import json, os, re, threading, functools, http.server, socketserver, pathlib, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHOTS = ROOT / "screens"
@@ -171,12 +171,48 @@ with sync_playwright() as p:
     page.click("#btnSettings")
     page.wait_for_timeout(400)
     check("settings: modal opens", page.locator("#modalWrap.show").count() == 1)
+
+    # ---- model list (2026-12 model switch) ----
+    opts = page.evaluate("[...document.querySelectorAll('#model option')].map(o=>[o.value,o.textContent.trim()])")
+    check("model: new gemini 3 family listed", [o[0] for o in opts] == ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"], opts)
+    check("model: 3.5 flash-lite is the default selection", page.evaluate("document.querySelector('#model').value") == "gemini-3.5-flash-lite")
+    check("model: legacy 2.5 flash no longer offered", not any(o[0] in ("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash") for o in opts), opts)
+    ph = page.get_attribute("#apiKey", "placeholder")
+    check("key hint: placeholder shows AQ. format", "AQ" in ph, ph)
+    steps = page.inner_text(".steps")
+    check("key hint: setup steps mention AQ key", "AQ" in steps, steps[:80].replace("\n", " "))
+
+    # ---- 404 on a model -> friendly replacement guidance ----
+    page.fill("#apiKey", "AQtest_key_for_connection_probe_0123456789")
+    page.route(re.compile(r".*/v1beta/models/gemini-3\.8-flash.*"),
+               lambda r: r.fulfill(status=404, content_type="application/json",
+                                   body=json.dumps({"error": {"code": 404, "status": "NOT_FOUND", "message": "models/gemini-3.8-flash is not found for API version v1beta"}})))
+    page.select_option("#model", "gemini-3.8-flash")
+    page.wait_for_timeout(1500)
+    t404 = page.inner_text("#testOut")
+    check("settings: 404 names the replacement models", ("gemini-3.5-flash-lite" in t404 and "gemini-3.8-flash" in t404), t404[:140])
+    page.screenshot(path=str(SHOTS / "06c-ipad-model-404.png"))
+    page.unroute(re.compile(r".*/v1beta/models/gemini-3\.8-flash.*"))
+    page.select_option("#model", "gemini-3.5-flash-lite")
     page.screenshot(path=str(SHOTS / "05-ipad-settings.png"))
     page.fill("#apiKey", "AIzaSyTESTKEY_not_real_0123456789")
     page.click("#btnSave")
     page.wait_for_timeout(300)
     check("settings: key persisted", "TESTKEY" in page.evaluate("localStorage.getItem('nihongoPen.apiKey')"))
+    check("settings: model persisted", "gemini-3.5-flash-lite" in page.evaluate("localStorage.getItem('nihongoPen.model')"))
     check("settings: status pill live", page.locator("#statusPill.live").count() == 1)
+
+    # ---- legacy model migration ----
+    page.evaluate("localStorage.setItem('nihongoPen.model', JSON.stringify('gemini-2.5-flash'))")
+    page.reload(wait_until="networkidle")
+    page.wait_for_timeout(900)
+    migrated = page.evaluate("localStorage.getItem('nihongoPen.model')")
+    check("migration: stored 2.5-flash becomes 3.5 flash-lite", (migrated or "").find("gemini-3.5-flash-lite") >= 0, migrated)
+    page.click("#btnSettings")
+    page.wait_for_timeout(400)
+    check("migration: settings select follows the migration", page.evaluate("document.querySelector('#model').value") == "gemini-3.5-flash-lite", page.evaluate("document.querySelector('#model').value"))
+    page.click("#btnCancel")
+    page.wait_for_timeout(200)
 
     # ---- analyze without ink ----
     page.evaluate("window.__np.boardState()")
@@ -212,6 +248,7 @@ with sync_playwright() as p:
     captured = {}
     def fake_gemini(route):
         captured["body"] = route.request.post_data
+        captured["url"] = route.request.url
         route.fulfill(status=200, content_type="application/json",
                       body=json.dumps({"candidates":[{"content":{"parts":[{"text":json.dumps(canned, ensure_ascii=False)}]}}]}))
     page.route("**/generativelanguage.googleapis.com/**", fake_gemini)
@@ -225,6 +262,10 @@ with sync_playwright() as p:
     has_prompt = any(len(x.get("text", "")) > 100 for x in parts)
     check("gemini: single request carries image + prompt", has_img and has_prompt, [list(x.keys()) for x in parts])
     check("gemini: structured output schema sent", "responseSchema" in json.dumps(body))
+    check("gemini: default model is gemini-3.5-flash-lite", "gemini-3.5-flash-lite:generateContent" in (captured.get("url") or ""), captured.get("url"))
+    gen = body.get("generationConfig", {})
+    check("gemini: no deprecated temperature for gemini 3", "temperature" not in gen, list(gen.keys()))
+    check("gemini: output budget raised for thinking models", gen.get("maxOutputTokens") == 8192, gen.get("maxOutputTokens"))
     check("gemini: response rendered", page.locator(".tok").count() == 3, page.locator(".tok").count())
     check("gemini: translation from api shown", "공부하고" in page.inner_text(".trans p"))
     check("gemini: history auto-saved", len(page.evaluate("window.__np.history()")) >= 1)

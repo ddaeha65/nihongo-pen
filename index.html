@@ -778,7 +778,7 @@ select.inp{height:44px;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     <div class="field">
       <label for="apiKey">Gemini API 키</label>
       <div class="row">
-        <input class="inp" id="apiKey" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false" autocapitalize="off">
+        <input class="inp" id="apiKey" type="password" placeholder="AQ.... 또는 AIza..." autocomplete="off" spellcheck="false" autocapitalize="off">
         <button class="btn-ghost" id="btnReveal" type="button">보기</button>
       </div>
       <div class="hint">키가 없으면 <b>샘플 3종</b>으로 문법 분석을 그대로 체험할 수 있어요.</div>
@@ -788,15 +788,15 @@ select.inp{height:44px;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     <div class="field">
       <label for="model">모델</label>
       <select class="inp" id="model">
-        <option value="gemini-2.5-flash">gemini-2.5-flash · 빠름 (권장)</option>
-        <option value="gemini-2.5-pro">gemini-2.5-pro · 정확함 (느림)</option>
-        <option value="gemini-2.0-flash">gemini-2.0-flash · 가벼움</option>
+        <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite · 빠름 · 무료 권장</option>
+        <option value="gemini-3.8-flash">gemini-3.8-flash · 고성능 · 정밀 분석</option>
+        <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite · 경량 호환</option>
       </select>
     </div>
 
     <div class="steps">
       <div><span><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 <b>Create API key</b>를 누릅니다 (무료).</span></div>
-      <div><span>만들어진 <code>AIza…</code> 키를 위 칸에 붙여 넣고 <b>저장</b>합니다.</span></div>
+      <div><span>만들어진 <code>AQ…</code> 또는 <code>AIza…</code> 키를 위 칸에 붙여 넣고 <b>저장</b>합니다. <b>AQ.</b>는 2026년 5월부터 발급되는 새 형식이에요.</span></div>
       <div><span>종이에 일본어를 쓰고 <b>손글씨 문법 분석</b>을 누르면 인식이 시작됩니다.</span></div>
       <div><span>아이패드 사파리의 <b>공유 → 홈 화면에 추가</b>를 하면 앱처럼 전체 화면으로 열립니다.</span></div>
     </div>
@@ -1564,12 +1564,24 @@ const SCHEMA = {
 };
 
 const getKey = () => (LS.get('apiKey', '') || '').trim();
-const getModel = () => LS.get('model', 'gemini-2.5-flash') || 'gemini-2.5-flash';
+
+/* 모델: 2026-12-01부터 신규 키에서는 gemini-2.5-flash / 2.5-pro / 2.0-flash가 404 → 3.5 Flash-Lite로 자동 이전 */
+const MODEL_DEFAULT = 'gemini-3.5-flash-lite';
+const MODEL_LEGACY = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash'];
+function getModel() {
+  const saved = LS.get('model', '') || '';
+  if (!saved) return MODEL_DEFAULT;
+  if (MODEL_LEGACY.includes(saved)) { LS.set('model', MODEL_DEFAULT); return MODEL_DEFAULT; }
+  return saved;
+}
 
 function statusSync() {
   const k = getKey();
+  const m = getModel();
   $('#statusPill').classList.toggle('live', !!k);
-  $('#statusText').textContent = k ? (getModel() === 'gemini-2.5-pro' ? 'Gemini Pro' : 'Gemini 연결됨') : '데모 모드';
+  $('#statusText').textContent = k
+    ? (m.includes('pro') ? 'Gemini Pro' : m.includes('3.8') ? 'Gemini 3.8' : 'Gemini 연결됨')
+    : '데모 모드';
 }
 
 function exportPNG() {
@@ -1589,6 +1601,13 @@ function exportPNG() {
 async function callGemini(dataUrl, signal) {
   const key = getKey(), model = getModel();
   const b64 = dataUrl.split(',')[1];
+  const gen = {
+    responseMimeType: 'application/json',
+    responseSchema: SCHEMA,
+    maxOutputTokens: 8192
+  };
+  // Gemini 3 계열은 temperature가 폐기되어 무시됩니다(2.x 호환 옵션에서만 전송)
+  if (model.startsWith('gemini-2.')) gen.temperature = 0.15;
   const body = {
     contents: [{
       role: 'user',
@@ -1597,7 +1616,7 @@ async function callGemini(dataUrl, signal) {
         { text: PROMPT }
       ]
     }],
-    generationConfig: { temperature: 0.15, responseMimeType: 'application/json', responseSchema: SCHEMA, maxOutputTokens: 4096 },
+    generationConfig: gen,
     safetySettings: []
   };
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
@@ -1651,7 +1670,7 @@ function errMessage(e) {
   const s = e?.status;
   if (s === 400) return '요청이 거절됐어요. API 키와 모델 이름을 확인해 주세요.';
   if (s === 403) return 'API 키 권한이 없어요. 키를 새로 만들어 다시 넣어 주세요.';
-  if (s === 404) return '모델을 찾을 수 없어요. 설정에서 모델을 바꿔 보세요.';
+  if (s === 404) return '모델을 찾을 수 없어요. 설정의 모델에서 gemini-3.5-flash-lite(무료·빠름)를 골라 주세요.';
   if (s === 429) return '무료 사용량을 잠시 넘었어요. 1분 뒤 다시 시도해 주세요.';
   if (s >= 500) return 'Gemini 서버가 잠시 불안정해요. 조금 뒤 다시 시도해 주세요.';
   if (e instanceof TypeError) return '네트워크에 연결하지 못했어요. 연결을 확인해 주세요.';
@@ -1803,7 +1822,14 @@ async function testConnection() {
     out.textContent = `연결됐어요 · ${j.displayName || model}`;
   } catch (e) {
     out.className = 'test-out show err';
-    out.textContent = errMessage(e);
+    const s = e?.status;
+    if (s === 404) {
+      out.textContent = `이 키로는 선택한 모델(${model})을 쓸 수 없어요 · 모델에서 gemini-3.5-flash-lite(무료·빠름) 또는 gemini-3.8-flash(고성능)를 골라 주세요.`;
+    } else if (s === 400 || s === 403) {
+      out.textContent = `${errMessage(e)} · AI Studio에서 키를 열고 Copy key로 AQ… 전체를 다시 넣어 주세요.`;
+    } else {
+      out.textContent = errMessage(e);
+    }
   }
 }
 $('#model').addEventListener('change', testConnection);

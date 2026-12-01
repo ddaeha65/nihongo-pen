@@ -639,12 +639,24 @@ const SCHEMA = {
 };
 
 const getKey = () => (LS.get('apiKey', '') || '').trim();
-const getModel = () => LS.get('model', 'gemini-2.5-flash') || 'gemini-2.5-flash';
+
+/* 모델: 2026-12-01부터 신규 키에서는 gemini-2.5-flash / 2.5-pro / 2.0-flash가 404 → 3.5 Flash-Lite로 자동 이전 */
+const MODEL_DEFAULT = 'gemini-3.5-flash-lite';
+const MODEL_LEGACY = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash'];
+function getModel() {
+  const saved = LS.get('model', '') || '';
+  if (!saved) return MODEL_DEFAULT;
+  if (MODEL_LEGACY.includes(saved)) { LS.set('model', MODEL_DEFAULT); return MODEL_DEFAULT; }
+  return saved;
+}
 
 function statusSync() {
   const k = getKey();
+  const m = getModel();
   $('#statusPill').classList.toggle('live', !!k);
-  $('#statusText').textContent = k ? (getModel() === 'gemini-2.5-pro' ? 'Gemini Pro' : 'Gemini 연결됨') : '데모 모드';
+  $('#statusText').textContent = k
+    ? (m.includes('pro') ? 'Gemini Pro' : m.includes('3.8') ? 'Gemini 3.8' : 'Gemini 연결됨')
+    : '데모 모드';
 }
 
 function exportPNG() {
@@ -664,6 +676,13 @@ function exportPNG() {
 async function callGemini(dataUrl, signal) {
   const key = getKey(), model = getModel();
   const b64 = dataUrl.split(',')[1];
+  const gen = {
+    responseMimeType: 'application/json',
+    responseSchema: SCHEMA,
+    maxOutputTokens: 8192
+  };
+  // Gemini 3 계열은 temperature가 폐기되어 무시됩니다(2.x 호환 옵션에서만 전송)
+  if (model.startsWith('gemini-2.')) gen.temperature = 0.15;
   const body = {
     contents: [{
       role: 'user',
@@ -672,7 +691,7 @@ async function callGemini(dataUrl, signal) {
         { text: PROMPT }
       ]
     }],
-    generationConfig: { temperature: 0.15, responseMimeType: 'application/json', responseSchema: SCHEMA, maxOutputTokens: 4096 },
+    generationConfig: gen,
     safetySettings: []
   };
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
@@ -726,7 +745,7 @@ function errMessage(e) {
   const s = e?.status;
   if (s === 400) return '요청이 거절됐어요. API 키와 모델 이름을 확인해 주세요.';
   if (s === 403) return 'API 키 권한이 없어요. 키를 새로 만들어 다시 넣어 주세요.';
-  if (s === 404) return '모델을 찾을 수 없어요. 설정에서 모델을 바꿔 보세요.';
+  if (s === 404) return '모델을 찾을 수 없어요. 설정의 모델에서 gemini-3.5-flash-lite(무료·빠름)를 골라 주세요.';
   if (s === 429) return '무료 사용량을 잠시 넘었어요. 1분 뒤 다시 시도해 주세요.';
   if (s >= 500) return 'Gemini 서버가 잠시 불안정해요. 조금 뒤 다시 시도해 주세요.';
   if (e instanceof TypeError) return '네트워크에 연결하지 못했어요. 연결을 확인해 주세요.';
@@ -878,7 +897,14 @@ async function testConnection() {
     out.textContent = `연결됐어요 · ${j.displayName || model}`;
   } catch (e) {
     out.className = 'test-out show err';
-    out.textContent = errMessage(e);
+    const s = e?.status;
+    if (s === 404) {
+      out.textContent = `이 키로는 선택한 모델(${model})을 쓸 수 없어요 · 모델에서 gemini-3.5-flash-lite(무료·빠름) 또는 gemini-3.8-flash(고성능)를 골라 주세요.`;
+    } else if (s === 400 || s === 403) {
+      out.textContent = `${errMessage(e)} · AI Studio에서 키를 열고 Copy key로 AQ… 전체를 다시 넣어 주세요.`;
+    } else {
+      out.textContent = errMessage(e);
+    }
   }
 }
 $('#model').addEventListener('change', testConnection);
