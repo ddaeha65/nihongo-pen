@@ -105,6 +105,68 @@ with sync_playwright() as p:
     page.screenshot(path=str(SHOTS / "04-ipad-history.png"))
     page.click("#btnCloseDrawer")
 
+
+    # ---- real pointer types: pen draws, first pen input turns on palm rejection, finger ignored ----
+    page.evaluate("localStorage.setItem('nihongoPen.penOnlySaved','false'); localStorage.setItem('nihongoPen.penOnly','false')")
+    page.reload(wait_until="networkidle"); page.wait_for_timeout(1000)
+    page.evaluate("window.__np.showSample(0)")
+    page.wait_for_timeout(500)
+    page.evaluate("""() => {
+      const c = document.querySelector('#inkCanvas');
+      const r = c.getBoundingClientRect();
+      const ev = (type, pointerType, x, y, pressure) => new PointerEvent(type, {
+        bubbles: true, cancelable: true, pointerId: 41, pointerType,
+        clientX: r.x + x, clientY: r.y + y, pressure: pressure, isPrimary: true,
+        buttons: type === 'pointerup' ? 0 : 1
+      });
+      const cx = r.width * 0.5, cy = r.height * 0.5;
+      c.dispatchEvent(ev('pointerdown', 'pen', cx, cy, 0.42));
+      for (let i = 1; i <= 12; i++) c.dispatchEvent(ev('pointermove', 'pen', cx + i * 6, cy + Math.sin(i) * 6, 0.35 + i * 0.03));
+      c.dispatchEvent(ev('pointerup', 'pen', cx + 72, cy, 0));
+    }""")
+    page.wait_for_timeout(300)
+    st = page.evaluate("window.__np.boardState()")
+    check("pen: pressure stroke recorded", st["strokes"] == 2, st["strokes"])
+    check("pen: palm rejection auto-enabled on first pen stroke", st["penOnly"] is True)
+    n_before = st["strokes"]
+    page.evaluate("""() => {
+      const c = document.querySelector('#inkCanvas');
+      const r = c.getBoundingClientRect();
+      const ev = (type, pointerType, x, y) => new PointerEvent(type, {
+        bubbles: true, cancelable: true, pointerId: 42, pointerType,
+        clientX: r.x + x, clientY: r.y + y, pressure: 0.5, isPrimary: true,
+        buttons: type === 'pointerup' ? 0 : 1
+      });
+      c.dispatchEvent(ev('pointerdown', 'touch', 40, 40));
+      c.dispatchEvent(ev('pointermove', 'touch', 120, 60));
+      c.dispatchEvent(ev('pointerup', 'touch', 120, 60));
+    }""")
+    page.wait_for_timeout(200)
+    check("palm rejection: finger rejected after auto-enable", page.evaluate("window.__np.boardState()")["strokes"] == n_before)
+
+    # ---- history: favourite, reload an entry, delete ----
+    page.evaluate("localStorage.setItem('nihongoPen.history', JSON.stringify([])); localStorage.setItem('nihongoPen.penOnly','false'); localStorage.setItem('nihongoPen.penOnlySaved','true')")
+    page.reload(wait_until="networkidle"); page.wait_for_timeout(1200)
+    page.evaluate("window.__np.showSample(0)"); page.wait_for_timeout(500)
+    page.evaluate("window.__np.showSample(2)"); page.wait_for_timeout(500)
+    check("history: two distinct entries", len(page.evaluate("window.__np.history()")) == 2)
+    page.click("#btnHistory"); page.wait_for_timeout(400)
+    page.locator(".h-item").first.locator("button[data-act='fav']").click()
+    page.wait_for_timeout(300)
+    check("history: favourite persisted", any(x["fav"] for x in page.evaluate("window.__np.history()")))
+    page.locator(".h-item").first.click()
+    page.wait_for_timeout(900)
+    check("history: entry reloads into panel", page.locator(".tok").count() >= 5, page.locator(".tok").count())
+    check("history: drawer closes after load", page.locator("#drawer.show").count() == 0)
+    st = page.evaluate("window.__np.boardState()")
+    check("history: reload draws sentence on paper", st["inkPixels"] > 200, st["inkPixels"])
+    page.click("#btnHistory"); page.wait_for_timeout(400)
+    page.locator(".h-item").first.locator("button[data-act='del']").click()
+    page.wait_for_timeout(300)
+    check("history: delete removes entry", len(page.evaluate("window.__np.history()")) == 1)
+    page.screenshot(path=str(SHOTS / "13-ipad-history-filled.png"))
+    page.click("#btnCloseDrawer")
+
     # ---- settings ----
     page.click("#btnSettings")
     page.wait_for_timeout(400)

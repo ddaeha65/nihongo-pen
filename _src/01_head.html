@@ -177,8 +177,8 @@ input,select{font-family:inherit}
   flex:0 0 auto;padding-right:2px;font-weight:600;
 }
 .chip-row{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 26px 2px 2px;margin:-2px;
-  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%);
-  mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%)}
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 28px),transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 28px),transparent 100%)}
 .chip-row::-webkit-scrollbar{display:none}
 .chip{
   flex:0 0 auto;display:flex;align-items:center;gap:7px;height:30px;padding:0 12px 0 9px;
@@ -242,7 +242,8 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--indigo) 70%,trans
   background:rgba(252,250,242,.82);padding:4px 8px 4px 6px;border-radius:7px;
   -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
 }
-.sheet-badge .ln{width:16px;height:1px;background:rgba(28,28,30,.25)}
+.sheet-badge .ln{width:1px;height:11px;background:rgba(28,28,30,.18)}
+.sheet-badge .dot{width:8px;height:8px;border-radius:50%;background:#1C1C1E;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
 
 /* toolbar ------------------------------------------------------ */
 .tools{
@@ -498,11 +499,9 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--indigo) 70%,trans
 }
 .drawer.show{transform:none}
 .drawer-head{display:flex;align-items:center;gap:10px;padding:16px 18px 13px;border-bottom:1px solid var(--line)}
-.drawer-head .count{display:inline-block;font-family:var(--display);font-size:11px;color:var(--ink-3);
-  padding:0 7px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);vertical-align:2px;margin-left:5px;letter-spacing:.02em}
-.drawer-head h2{margin:0;font-family:var(--serif-kr);font-size:16px;font-weight:700}
+.drawer-head .count{font-family:var(--sans);font-size:11px;font-weight:500;color:var(--ink-3);letter-spacing:0}
+.drawer-head h2{margin:0;font-family:var(--serif-kr);font-size:16px;font-weight:700;display:flex;align-items:center;gap:7px;line-height:1.25}
 .drawer-head .jp{font-family:var(--serif-jp);font-size:10.5px;letter-spacing:.2em;color:var(--ink-3)}
-.drawer-head .count{font-size:11px;color:var(--ink-3);font-family:var(--display);letter-spacing:.06em}
 .drawer-head .spacer{flex:1}
 .drawer-body{flex:1;overflow-y:auto;padding:12px 14px 24px;display:flex;flex-direction:column;gap:8px}
 .h-item{
@@ -543,7 +542,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--indigo) 70%,trans
 .field .row{display:flex;gap:7px}
 .inp{
   width:100%;height:44px;border-radius:11px;border:1px solid var(--line-2);background:var(--surface-2);
-  padding:0 13px;font-size:13.5px;color:var(--ink);outline:none;transition:.16s;
+  padding:0 13px;font-size:16px;color:var(--ink);outline:none;transition:.16s;
   -webkit-appearance:none;appearance:none;
 }
 .inp:focus{border-color:var(--indigo);background:var(--surface);box-shadow:0 0 0 3px var(--indigo-soft)}

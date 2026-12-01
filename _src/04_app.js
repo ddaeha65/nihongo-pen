@@ -256,6 +256,8 @@ function updateHint() {
   $('#sheetHint').classList.toggle('hide', board.strokes.length > 0);
   const gname = { plain: '빈 종이', ruled: '줄노트', genko: '원고지' }[board.guideStyle];
   $('#sheetBadge').textContent = `${gname} · 펜 ${board.width.toFixed(1)}${board.tool === 'eraser' ? ' · 지우개' : ''}${board.penOnly ? ' · 펜 전용' : ''}`;
+  const dot = $('#badgeDot');
+  if (dot) { dot.style.background = board.tool === 'eraser' ? 'transparent' : board.color; dot.style.boxShadow = board.tool === 'eraser' ? 'inset 0 0 0 1px rgba(28,28,30,.3)' : 'inset 0 0 0 1px rgba(0,0,0,.18)'; }
 }
 
 /* ---------- pointer input ---------- */
@@ -538,7 +540,7 @@ function syncFav() {
 }
 function renderHistory() {
   const list = loadHistory();
-  $('#histCount').textContent = String(list.length);
+  $('#histCount').textContent = list.length ? `· ${list.length}문장` : '';
   const body = $('#drawerBody');
   if (!list.length) {
     body.innerHTML = '<div class="drawer-empty">아직 분석한 문장이 없어요.<br>샘플을 눌러 보거나 직접 써 보세요.</div>';
