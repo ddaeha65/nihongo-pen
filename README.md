@@ -27,7 +27,7 @@
 | --- | --- |
 | 필기 | Pointer Events + 필압, `devicePixelRatio` 고해상도, 팜 리젝션(펜 전용), 3단 굵기, 먹·남색·주홍, 지우개, 실행 취소/다시 실행, 전체 지우기 |
 | 노트 배경 | 빈 종이 · 줄노트 · 일본어 원고지(사선 십자) |
-| 인식 | 캔버스를 흰 배경 PNG로 합성해 Gemini(`gemini-2.5-flash`, 구조화 JSON 스키마)로 1회 호출 |
+| 인식 | 캔버스를 흰 배경 PNG로 합성해 Gemini(`gemini-3.5-flash-lite` 기본, `gemini-3.8-flash` · `gemini-2.5-flash-lite` 선택, 구조화 JSON 스키마)로 1회 호출 |
 | 분석 | 원문 + 후리가나 루비, 한국어 번역, 헵번식 로마자, 품사 컬러 배지, 기본형·동사 그룹·활용형 설명, 핵심 문법 2~3개, 유사 예문 2개 |
 | 발음 | Web Speech API(`ja-JP`) — 문장 전체, 단어 탭 |
 | 학습 | `localStorage` 복습 노트 (최대 80문장, 즐겨찾기·불러오기·삭제) |
@@ -51,5 +51,7 @@ python3 _verify/test.py   # 자동 검증 + 스크린샷
 ## 메모
 
 - Gemini 호출은 브라우저에서 직접 `generativelanguage.googleapis.com`으로 갑니다. 키는 사용자 기기에만 있습니다.
+- 2026-12-01부터 신규 발급 키에서는 `gemini-2.5-flash`·`2.5-pro`·`2.0-flash`가 404를 반환해 기본 모델을 `gemini-3.5-flash-lite`로 바꿨습니다. 브라우저에 남아 있던 구버전 모델명은 첫 로드에서 자동으로 새 기본값으로 바뀝니다.
+- Google AI Studio는 2026년 5월부터 `AQ.` 접두사 키를 발급합니다(`AIza…` 키도 그대로 동작).
 - 손글씨 폰트(Klee One), 명조(Shippori Mincho), 한글 명조(Gowun Batang)는 Google Fonts에서 불러오며,
   네트워크가 없으면 시스템 폰트로 대체됩니다.
